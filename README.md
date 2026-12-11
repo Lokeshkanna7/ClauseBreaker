@@ -1,76 +1,107 @@
-# Student Lease Break Advisor
-https://clausebreaker.streamlit.app/
-### A RAG-powered AI assistant that cross-references lease agreements with state property laws to provide grounded legal information.
+# ClauseBreaker — Student Lease Break Advisor
 
-Overview
+**Applied generative AI · Dual-index RAG · Document intelligence**
 
-This project was built to solve a specific problem: Students often do not understand their rights when trying to break a lease. 
+[Live prototype](https://clausebreaker.streamlit.app/) · [Source application](app.py) · [Dependencies](requirements.txt)
 
-Generic LLMs hallucinate legal advice. To solve this, I built a **Retrieval-Augmented Generation (RAG)** pipeline that grounds answers in two specific sources of truth:
-1.  **The User's Specific Contract** (PDF/DOCX Upload)
-2.  **Verifiable State Statutes** (Real Property Law)
+## Overview
 
-Note: This project was built as a rapid prototype to demonstrate Applied AI capabilities in the Legal Tech domain.*
+ClauseBreaker is a Streamlit prototype that helps students explore early lease termination questions by retrieving passages from their uploaded agreement and a small, state-specific legal knowledge base. It generates an informational response using Gemini; it is not legal advice or a comprehensive legal research service.
 
-Key Features
+## System architecture
 
-* **Dual-Context Retrieval:** simultaneously queries the specific lease agreement AND relevant state laws to form a comprehensive answer.
-* **Document Parsing:** Handles `.pdf` and `.docx` files using LangChain loaders.
-* **Intelligent Chunking:** Uses `RecursiveCharacterTextSplitter` with semantic separators (e.g., "Section", "Clause") to preserve legal context.
-* **Citation Engine:** The system prompt forces the AI to cite specific clauses or statutes, reducing hallucination risks.
-
-Tech Stack
-
-* **Frontend:** Streamlit
-* **Orchestration:** LangChain
-* **LLM:** Google Gemini 2.5 Pro (via `langchain-google-genai`)
-* **Embeddings:** Google Generative AI Embeddings (`models/embedding-001`)
-* **Vector Database:** FAISS (Facebook AI Similarity Search)
-* **Data Processing:** `pypdf`, `docx2txt`
-
-Architecture
-
-The application follows a specialized RAG workflow:
-
-1.  Ingestion: User uploads a lease.
-    System loads pre-indexed State Law text (NY/CA).
-2.  Splitting: Documents are chunked into 500-character segments with 100-character overlap to maintain context window efficiency.
-3.  Indexing: Two separate FAISS vector stores are created: `lease_db` and `law_db`.
-4.  Retrieval:  When a user asks a question, the system performs a similarity search on BOTH databases ($k=4$ for each).
-5.  Generation: The 8 retrieved chunks are concatenated into a single context block.
-    Gemini Pro generates an answer based strictly on that context.
-
-Installation & Setup
-
-1.  Clone the repository
-    ```bash
-    git clone [https://github.com/yourusername/student-lease-advisor.git](https://github.com/yourusername/student-lease-advisor.git)
-    cd student-lease-advisor
-    ```
-
-2.  Install Dependencies
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-3.  Set up API Keys
-    Create a `.env` file or export your Google API key:
-    ```bash
-    export GOOGLE_API_KEY="your_api_key_here"
-    ```
-
-4.  Run the App
-    ```bash
-    streamlit run app.py
-    ```
-
-Project Structure
-
-```text
-├── app.py             
-├── requirements.txt    
-├── README.md              
-└── data/
+```mermaid
+flowchart TD
+    U[Streamlit interface] --> D[PDF or DOCX upload]
+    U --> S[NY or CA selection]
+    D --> P[PyPDFLoader or Docx2txtLoader]
+    S --> L[Hardcoded statute summaries]
+    P --> C[Recursive text splitting]
+    L --> C2[Recursive text splitting]
+    C --> E[Google text embeddings]
+    C2 --> E2[Google text embeddings]
+    E --> F[Lease FAISS index]
+    E2 --> G[Law FAISS index]
+    U --> Q[User question]
+    Q --> F
+    Q --> G
+    F -->|Top 4| H[Source-tagged context]
+    G -->|Top 2| H
+    H --> M[Gemini 2.5 Flash]
+    Q --> M
+    M --> R[Streamlit response]
 ```
 
-![Architecture Diagram](./acrhitect_diagram.png)
+## Implementation workflow
+
+| Stage | Implementation |
+| --- | --- |
+| Upload | PDF and DOCX supported; temporary files are removed in a finally block |
+| Chunking | 1,000 characters, 200-character overlap, separators include Section and Clause |
+| Embedding | models/text-embedding-004, batches of five, two-second pauses |
+| Storage | Separate in-memory FAISS indexes, cached with Streamlit |
+| Retrieval | Similarity search: four lease chunks and two law chunks requested |
+| Generation | Gemini 2.5 Flash, temperature 0, source-tagged context |
+| Output | Termination possibilities, notice, penalties, requested citations and disclaimer |
+
+The dual-index design reserves retrieval capacity for both document types rather than letting one corpus dominate the result. Batch pauses reduce request pressure but do not guarantee that rate limits will be avoided.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| UI | Streamlit |
+| Document processing | LangChain, pypdf, docx2txt |
+| Embeddings | Google Generative AI |
+| Vector retrieval | FAISS |
+| Generation | Gemini 2.5 Flash |
+| Configuration | python-dotenv, Streamlit Secrets |
+
+## Repository structure
+
+- [app.py](app.py): interface, ingestion, indexing, retrieval and response generation.
+- [requirements.txt](requirements.txt): Python dependencies.
+- [morgan_lewis.ipynb](morgan_lewis.ipynb): companion notebook.
+- [Original architecture image](acrhitect_diagram.png): earlier design reference.
+
+## Local setup
+
+Prerequisites: Python, pip and a Google API key with access to the models referenced in the application.
+
+```bash
+git clone https://github.com/Lokeshkanna7/ClauseBreaker.git
+cd ClauseBreaker
+python -m venv .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Create a local .env file containing GOOGLE_API_KEY=your_key_here (never commit the real key). Streamlit Secrets is also supported.
+
+```bash
+streamlit run app.py
+```
+
+Select New York or California, upload a non-sensitive sample lease, and ask a question about early termination or notice requirements.
+
+## Evaluation and limitations
+
+- Legal knowledge consists of a handful of hardcoded summaries, not a verified, continuously updated statute collection.
+- Citations are requested through prompting; no independent citation validator or evidence threshold is implemented.
+- Scanned PDFs may require OCR, which is not implemented.
+- Uploaded text is transmitted to Google's embedding and generation services; avoid uploading sensitive material without understanding those services' privacy terms. Cached resources warrant a privacy review before multi-user deployment.
+- Model availability, API quotas and unpinned dependencies may affect reproducibility.
+- No quantitative retrieval or answer-quality benchmark is established by this source audit.
+- Setup and live model calls were not executed during this documentation update.
+
+## Future improvements
+
+Add authoritative versioned legal sources, citation validation, abstention for weak evidence, privacy-aware cache isolation, evaluation datasets and pinned dependencies.
+
+## License
+
+See [LICENSE](LICENSE).
+
+**Author:** [Lokesh Kanna Rajaram](https://github.com/Lokeshkanna7)
