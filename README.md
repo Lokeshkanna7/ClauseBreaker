@@ -2,7 +2,13 @@
 
 **Applied generative AI · Dual-index RAG · Document intelligence**
 
-[Live prototype](https://clausebreaker.streamlit.app/) · [Source application](app.py) · [Dependencies](requirements.txt)
+[Source application](app.py) · [Dependencies](requirements.txt)
+
+## Check grounding with a fictional lease
+
+Create a text PDF containing “The tenant must give 45 days of written notice.” Ask how much notice the contract specifies and inspect the source tag. Then ask about a pet fee that the document never mentions. A useful answer distinguishes a missing term from a zero fee. These are proposed manual checks, not measured model results.
+
+The interface sends text to Google. Use invented clauses only. Repeated embedding calls add latency and may incur charges. Cached indexes can reduce repeat work but require isolation between users.
 
 ## Overview
 
@@ -78,7 +84,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a local .env file containing GOOGLE_API_KEY=your_key_here (never commit the real key). Streamlit Secrets is also supported.
+Copy `.env.example` to `.env` and set `GOOGLE_API_KEY` locally (never commit the real key). Streamlit Secrets is also supported.
 
 ```bash
 streamlit run app.py
@@ -104,4 +110,4 @@ Add authoritative versioned legal sources, citation validation, abstention for w
 
 See [LICENSE](LICENSE).
 
-**Author:** [Lokesh Kanna Rajaram](https://github.com/Lokeshkanna7)
+[Lokesh Kanna Rajaram](https://github.com/Lokeshkanna7) · [LinkedIn](https://www.linkedin.com/in/lokeshkannarajaram/) · [Portfolio](https://lokeshkanna7.github.io/Lokesh-kanna-rajaram/)
